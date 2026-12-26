@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Testes · camada de dados (store.js)</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; background: #0d0f16; color: #f2f2f5; padding: 24px; }
+    li { margin: 4px 0; } .ok { color: #3ecf6e; } .fail { color: #e66767; } code { color: #a8abb8; }
+  </style>
+</head>
+<body>
+  <h1>Testes da camada de dados</h1>
+  <p>Roda as regras de negócio e a pesquisa sobre a base real (seed 42). Abra em <code>/nexora/test.html</code>.</p>
+  <ul id="out"></ul>
+  <p id="sum"></p>
+
+  <script>
+    // os testes não podem mexer nas contas/metas de verdade: guarda TODAS as chaves fluxo.*, esvazia e devolve no fim
+    const SAVED = Object.keys(localStorage).filter((k) => k.startsWith("fluxo.")).map((k) => [k, localStorage.getItem(k)]);
+    const SAVED_SESSION = sessionStorage.getItem("nexora.sessao");
+    SAVED.forEach(([k]) => localStorage.removeItem(k));
+    sessionStorage.removeItem("nexora.sessao");
+    function restoreStorage() {
+      Object.keys(localStorage).filter((k) => k.startsWith("fluxo.")).forEach((k) => localStorage.removeItem(k));
+      SAVED.forEach(([k, v]) => localStorage.setItem(k, v));
+      if (SAVED_SESSION) sessionStorage.setItem("nexora.sessao", SAVED_SESSION); else sessionStorage.removeItem("nexora.sessao");
+    }
+  </script>
+  <script src="data/dataset.js"></script>
+  <script src="data/resumo.js"></script>
+  <script src="assets/js/format.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/goals.js"></script>
+  <script src="assets/js/theme.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script>
+    const { store } = NX, C = store.cols, out = document.getElementById("out");
+    store.setToday(store.D.meta.fim);   // valores fixos abaixo assumem a base inteira
+    let pass = 0, fail = 0;
+    function report(name, ok, msg = "") {
+      ok ? pass++ : fail++;
+      out.insertAdjacentHTML("beforeend", `<li class="${ok ? "ok" : "fail"}">${ok ? "✓" : "✗"} ${name}${msg}</li>`);
+    }
+    function test(name, fn) {
+      try { report(name, fn()); } catch (e) { report(name, false, ` — ${e.message}`); }
+    }
+    const asyncTests = [];
+    /** Testes assíncronos (criptografia) rodam em sequência no fim. */
+    const testAsync = (name, fn) => asyncTests.push([name, fn]);
+    const r12 = store.period("12m").range, all = store.period("all").range;
+    const only = (hits, pred) => hits.length > 0 && hits.every(pred);
+
+    // ---- regras de negócio
+    test("kpis: ticket = receita ÷ entregues; margem; perdas", () => {
+      const k = store.kpis({ revenue: 1000, cost: 800, orders: 5, delivered: 4, lost: 1 });
+      return k.ticket === 250 && Math.abs(k.margin - 0.2) < 1e-9 && k.lossRate === 0.2;
+    });
+    test("kpis: sem vendas não divide por zero", () => {
+      const k = store.kpis({ revenue: 0, cost: 0, orders: 0, delivered: 0, lost: 0 });
+      return k.ticket === null && k.margin === null && k.lossRate === null;
+    });
+    test("receita 12m confere com data/validate_data.py (R$ 62.482.861, ±0,01%)", () =>
+      Math.abs(store.aggregate(r12).revenue / 62482861.15 - 1) < 1e-4);
+    test("soma dos meses = total do período", () => {
+      const a = store.aggregate(r12);
+      return Math.abs(a.months.reduce((s, m) => s + m.revenue, 0) - a.revenue) < 1;
+    });
+
+    // ---- pesquisa
+    const order = C.order[store.N - 1], cust = C.cust[store.N - 1];
+    test(`"#${order}" traz só o pedido ${order}, e todos os itens dele`, () => {
+      const hits = store.search(all, {}, `#${order}`);
+      let n = 0; for (let i = 0; i < store.N; i++) if (C.order[i] === order) n++;
+      return only(hits, (i) => C.order[i] === order) && hits.length === n;
+    });
+    test(`"cliente:${cust}" traz só o cliente ${cust}`, () =>
+      only(store.search(all, {}, `cliente:${cust}`), (i) => C.cust[i] === cust));
+    test('"pulse sp" em 12 meses = 1.114 itens (conferido nos CSVs)', () =>
+      store.search(r12, {}, "pulse sp").length === 1114);
+    test('sem diferenciar maiúsculas nem acentos: "AUDIO" = categoria Áudio', () => {
+      const a = D_cat("Áudio");
+      const hits = store.search(r12, {}, "AUDIO");
+      return only(hits, (i) => C.cat[i] === a);
+    });
+    test('prefixo de data: "2026-11" traz só novembro de 2026', () =>
+      only(store.search(all, {}, "2026-11"), (i) => store.isoOf(C.day[i]).startsWith("2026-11")));
+    test("filtro de status combina com o texto", () =>
+      only(store.search(r12, {}, "app", 1), (i) => C.status[i] === 1 && store.D.dim.canais[C.channel[i]] === "App"));
+    test("termo inexistente não traz nada", () => store.search(all, {}, "xyzinexistente").length === 0);
+
+    // ---- metas
+    const G = NX.goals;
+    const P = (t, o) => G.parseBR(t, o);
+    test('parseBR: "1.400.000", "1.234,56", "R$ 1.400.000" e "10%"', () =>
+      P("1.400.000").value === 1400000 && P("1.234,56").value === 1234.56 && P("R$ 1.400.000").value === 1400000 && P("10%").value === 10);
+    test('parseBR recusa texto, negativo e "19.5"; aceita "−5" só como crescimento', () =>
+      !!P("abc").error && !!P("-5").error && !!P("19.5").error && P("-5", { allowNegative: true }).value === -5 && P("").empty);
+
+    const val = (k, mi) => { const a = store.aggregate(store.monthRange(mi)); return { revenue: a.revenue, loss: a.lossRate }[k]; };
+    test("sugestão = mesmo mês do ano anterior × (1 + crescimento médio dos 6 meses anteriores)", () => {
+      const mi = 33;   // out/2026
+      let g = 0; for (let j = mi - 6; j < mi; j++) g += val("revenue", j) / val("revenue", j - 12) - 1;
+      const expected = val("revenue", mi - 12) * (1 + g / 6);
+      return Math.abs(G.suggest("revenue", mi).value / expected - 1) < 1e-9;
+    });
+    test("sem histórico (jan/2024) não sugere nada", () => G.suggest("revenue", 0).value === null);
+    test("menos de 12 meses (mar/2024): média dos meses anteriores + 5%", () => {
+      const expected = ((val("revenue", 0) + val("revenue", 1)) / 2) * 1.05;
+      return Math.abs(G.suggest("revenue", 2).value / expected - 1) < 1e-9;
+    });
+    test('"quanto menor, melhor" sugere uma redução', () => G.suggest("loss", 33).value < val("loss", 21));
+    test("meta anual distribuída pelo peso de cada mês do ano anterior (soma = anual)", () => {
+      const d = G.distribute("revenue", 2026, 80e6);
+      const ly = G.lastYearValues("revenue", 2026), tot = ly.reduce((a, v) => a + v, 0);
+      return Math.abs(d.values.reduce((a, v) => a + v, 0) - 80e6) < 1 && Math.abs(d.values[10] / 80e6 - ly[10] / tot) < 1e-12;
+    });
+    test("semáforo: verde ≥ 100%, amarelo ≥ 90%, vermelho abaixo (padrão)", () =>
+      G.level("revenue", G.attainment("revenue", 100, 100)) === "good" && G.level("revenue", G.attainment("revenue", 95, 100)) === "warning"
+      && G.level("revenue", G.attainment("revenue", 85, 100)) === "critical");
+    test('semáforo "quanto menor, melhor": 9% de cancelamento com meta de 10% é verde', () =>
+      G.level("loss", G.attainment("loss", 0.09, 0.10)) === "good" && G.level("loss", G.attainment("loss", 0.12, 0.10)) === "critical");
+    test("meta do cliente tem prioridade e o ajuste mês a mês vence a meta anual", () => {
+      const s = G.defaults();
+      s.goals[2026] = { revenue: { period: "year", mode: "abs", value: 80e6, months: [null, null, null, null, null, null, null, null, null, null, 9e6, null] } };
+      const nov = G.resolve("revenue", 34, s), oct = G.resolve("revenue", 33, s), dez25 = G.resolve("revenue", 23, s);
+      return nov.value === 9e6 && nov.origin === "cliente" && oct.origin === "cliente" && dez25.origin === "sugerida";
+    });
+    test("exportar → importar devolve a mesma configuração", () => {
+      const s = G.defaults(); s.kpis.loss.yellow = 0.95;
+      s.goals[2026] = { orders: { period: "month", mode: "growth", value: 0.1, months: Array(12).fill(null) } };
+      G.apply(s);
+      const json = G.exportJSON();
+      G.apply(G.defaults());
+      return G.importJSON(json).ok && G.settings.kpis.loss.yellow === 0.95 && G.settings.goals[2026].orders.value === 0.1;
+    });
+    test("importar arquivo inválido não muda nada", () => {
+      const before = JSON.stringify(G.settings);
+      const bad = [G.importJSON("não é json"), G.importJSON('{"app":"outro","version":1}'),
+        G.importJSON(JSON.stringify({ ...G.defaults(), kpis: { revenue: { dir: "up", yellow: 0.8, red: 0.9 } } }))];
+      return bad.every((r) => !r.ok) && JSON.stringify(G.settings) === before;
+    });
+    test("data de hoje simulada corta os dados (18/11 → novembro parcial)", () => {
+      const full = store.aggregate(store.period("all").range).revenue;
+      store.setToday("2026-11-18");
+      const cut = store.aggregate(store.period("all").range).revenue, r = store.monthRange(34);
+      const ok = cut < full && store.isoOf(r[1]) === "2026-11-18" && store.isPartial(34) && !store.isPartial(33);
+      store.setToday(store.D.meta.fim);
+      return ok;
+    });
+    // ---- tema
+    test("preferências de tema inválidas voltam ao padrão (e as válidas são mantidas)", () => {
+      const n = NX.theme.normalize({ mode: "neon", accent: "rosa", density: 7, text: "lg", extra: 1 });
+      return n.mode === "dark" && n.accent === "rosa" && n.density === "comfortable" && n.text === "lg" && !("extra" in n)
+        && JSON.stringify(NX.theme.normalize(null)) === JSON.stringify(NX.theme.DEFAULTS);
+    });
+
+    // ---- meta semanal e semáforo "dentro / perto / longe"
+    test("meta semanal: o mês recebe semanal × dias do mês ÷ 7 (nov = 30 dias)", () => {
+      const s = G.defaults();
+      s.goals[2026] = { revenue: { period: "week", mode: "abs", value: 700000, months: Array(12).fill(null) } };
+      const nov = G.resolve("revenue", 34, s), fev = G.resolve("revenue", 25, s);
+      return Math.abs(nov.value - 3e6) < 1e-6 && Math.abs(fev.value - 2.8e6) < 1e-6 && nov.origin === "cliente";
+    });
+    test("tolerância de 10% vira amarelo em 100% e vermelho em 90%", () => {
+      const t = G.thresholdsFor(0.1);
+      return t.yellow === 1 && t.red === 0.9;
+    });
+    test('nomes das faixas: "Dentro/Perto/Longe da meta" e, para "quanto menor", "…do limite"', () => {
+      G.apply(G.defaults());
+      return G.levelText("revenue", "good") === "Dentro da meta" && G.levelText("revenue", "warning") === "Perto da meta"
+        && G.levelText("revenue", "critical") === "Longe da meta" && G.levelText("loss", "good") === "Dentro do limite"
+        && G.levelText("loss", "critical") === "Muito acima do limite";
+    });
+    test("as três faixas aparecem em frases (10% → abaixo de 90%)", () => {
+      const html = NX.ui.zones(0.1);
+      return html.includes("Longe da meta") && html.includes("abaixo de 90%") && html.includes("de 90% a 100%");
+    });
+
+    // ---- landing: resumo.js tem que bater com o dataset do painel
+    test("resumo da landing confere com o painel (pedidos, itens e receita de 12 meses)", () => {
+      const Rs = window.FLUXO_RESUMO, a = store.aggregate(store.period("12m").range);
+      const orders = new Set(store.cols.order).size;
+      return Rs.pedidos === orders && Rs.itens === store.N && Math.abs(Rs.receita12m - a.revenue) < 1;
+    });
+
+    function D_cat(name) { return store.D.dim.categorias.indexOf(name); }
+    (async () => {
+      for (const [name, fn] of asyncTests) {
+        try { report(name, await fn()); } catch (e) { report(name, false, ` — ${e.message}`); }
+      }
+      restoreStorage();   // devolve as contas, metas e tema reais
+      document.getElementById("sum").innerHTML = `<strong class="${fail ? "fail" : "ok"}">${pass} passaram, ${fail} falharam</strong>`;
+      document.title = `${fail ? "✗" : "✓"} ${pass}/${pass + fail} · Testes`;
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fluxo · Performance Comercial</title>
+  <meta name="description" content="Dashboard executivo de performance comercial da Fluxo — cliente de demonstração com dados sintéticos." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b7cff'/%3E%3Cstop offset='1' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%230b0c12'/%3E%3Cpath d='M11 23V9h11M11 16h8' stroke='url(%23g)' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <meta name="theme-color" content="#06070b" />
+  <!-- tema aplicado antes da primeira pintura (sem "piscar" no modo claro) -->
+  <script src="assets/js/theme.js"></script>
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div class="app">
+    <!-- ============================================================ SIDEBAR -->
+    <aside class="sidebar">
+      <a class="brand brand-link" href="index.html" title="Voltar à página inicial">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--brand-1)"/><stop offset="1" style="stop-color:var(--brand-2)"/></linearGradient></defs>
+          <rect width="32" height="32" rx="9" fill="#0d0f17" stroke="rgba(255,255,255,.08)"/>
+          <path d="M11 23V9h11M11 16h8" stroke="url(#brandGrad)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <div class="brand-name">FLUXO</div>
+          <div class="brand-sub">Dashboards para logística</div>
+        </div>
+      </a>
+
+      <nav class="nav" aria-label="Painéis">
+        <div class="nav-label">Painéis</div>
+        <a href="#/" class="nav-item" data-view="overview"><span class="nav-ico">◆</span>Visão geral</a>
+        <div class="nav-sub" data-sub-of="overview">
+          <a href="#revenue" class="nav-item nav-anchor">Meta e alertas</a>
+          <a href="#channels" class="nav-item nav-anchor">De onde vem a receita</a>
+          <a href="#customers" class="nav-item nav-anchor">Quem compra e quando</a>
+        </div>
+        <a href="#/mensal" class="nav-item" data-view="monthly"><span class="nav-ico">▦</span>Vendas por mês</a>
+        <a href="#/atencao" class="nav-item" data-view="alerts"><span class="nav-ico">⚑</span>Pontos de atenção</a>
+        <a href="#/pesquisa" class="nav-item" data-view="search"><span class="nav-ico">⌕</span>Pesquisa</a>
+        <div class="nav-label nav-label-2">Conta</div>
+        <a href="#/config" class="nav-item" data-view="config"><span class="nav-ico">⚙</span>Configurações</a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="data-badge">
+          <span class="pulse" aria-hidden="true"></span>
+          <div>
+            <div class="data-badge-title">Base sintética</div>
+            <div class="data-badge-sub" id="dataInfo">—</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ============================================================ MAIN -->
+    <main class="main">
+      <header class="topbar" id="overview">
+        <div>
+          <div class="eyebrow">Cliente demonstração · Diretoria Comercial</div>
+          <h1 id="viewTitle">Performance comercial</h1>
+          <p class="subtitle"><span id="viewDesc">Receita, rentabilidade e comportamento de compra</span><span id="periodPart"> — <span id="periodLabel">—</span> <span class="muted" id="viewNote">· comparado ao mesmo período do ano anterior</span></span></p>
+        </div>
+        <div class="topbar-actions">
+          <div class="updated" id="updated"></div>
+          <button class="btn-ghost" id="goalsBtn" type="button" aria-haspopup="dialog" title="Configurar metas">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.4" fill="none"/><circle cx="8" cy="8" r="3.4" stroke="currentColor" stroke-width="1.4" fill="none"/><circle cx="8" cy="8" r="1" fill="currentColor"/></svg>
+            Metas
+          </button>
+          <button class="btn-ghost" id="exportBtn" type="button" title="Exportar recorte filtrado (CSV)">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12v1.5h10V12" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Exportar CSV
+          </button>
+        </div>
+      </header>
+
+      <!-- abas em telas sem sidebar -->
+      <nav class="mobile-tabs" aria-label="Painéis">
+        <a href="#/" data-view="overview">Visão geral</a>
+        <a href="#/mensal" data-view="monthly">Vendas por mês</a>
+        <a href="#/atencao" data-view="alerts">Atenção</a>
+        <a href="#/pesquisa" data-view="search">Pesquisa</a>
+        <a href="#/config" data-view="config">⚙ Config.</a>
+      </nav>
+
+      <!-- Filtros: uma linha, acima de todos os gráficos -->
+      <section class="filters" aria-label="Filtros">
+        <div class="segmented" id="periodControl" role="radiogroup" aria-label="Período">
+          <button role="radio" data-period="12m">Últimos 12 meses</button>
+          <button role="radio" data-period="2026">2026</button>
+          <button role="radio" data-period="2025">2025</button>
+          <button role="radio" data-period="2024">2024</button>
+          <button role="radio" data-period="all">Tudo</button>
+        </div>
+        <div class="filter-sep" aria-hidden="true"></div>
+        <div class="select"><span class="select-label">Região</span><select id="fRegion"></select></div>
+        <div class="select"><span class="select-label">Categoria</span><select id="fCategory"></select></div>
+        <button class="filter-chip" id="channelChip" type="button" hidden></button>
+        <button class="btn-link" id="resetBtn" type="button" hidden>Limpar filtros</button>
+      </section>
+
+      <!-- ======================================================= ABA: VISÃO GERAL -->
+      <!-- Camada 1 (cabe numa tela): KPIs → "estamos batendo a meta?" + "o que precisa de atenção?"
+           Camada 2: "de onde vem a receita?" · Camada 3: "quem compra e quando?" -->
+      <div class="view" data-view="overview">
+      <section class="grid kpis" aria-label="Indicadores-chave">
+        <article class="card hero span-4 is-link" data-go="#/mensal" tabindex="0" role="link" aria-label="Receita líquida — abrir vendas por mês">
+          <div class="card-head"><h2>Receita líquida <span class="info" tabindex="0" data-def="revenue" aria-label="Definição">ⓘ</span></h2><span class="chip" id="heroChip">—</span></div>
+          <div class="hero-value" id="kRevenue">—</div>
+          <div class="hero-delta" id="kRevenueDelta"></div>
+          <div class="meter-wrap" id="targetBlock"></div>
+        </article>
+        <article class="card tile span-2 is-link" id="tOrders" data-go="#/mensal" tabindex="0" role="link"></article>
+        <article class="card tile span-2 is-link" id="tTicket" data-go="#/mensal" tabindex="0" role="link"></article>
+        <article class="card tile span-2 is-link" id="tMargin" data-go="#/mensal" tabindex="0" role="link"></article>
+        <article class="card tile span-2 is-link" id="tLoss" data-go="#/pesquisa" tabindex="0" role="link"></article>
+      </section>
+
+      <section class="grid" id="revenue">
+        <article class="card span-8">
+          <div class="card-head">
+            <div><h2>Estamos batendo a meta?</h2><p class="card-sub">Receita mensal (pedidos entregues) vs. meta <span id="revOrigin"></span></p></div>
+            <div class="legend" id="revLegend"></div>
+          </div>
+          <p class="projection" id="projection" aria-live="polite"></p>
+          <div class="chart-box short"><canvas id="cRevenue" aria-label="Receita mensal versus meta" role="img"></canvas></div>
+        </article>
+        <article class="card span-4">
+          <div class="card-head">
+            <div><h2>O que precisa de atenção</h2><p class="card-sub">Os pontos mais graves do período</p></div>
+          </div>
+          <ul class="mini-alerts" id="miniAlerts"></ul>
+          <a class="btn-link see-all" href="#/atencao" id="miniAlertsAll">Ver todos →</a>
+        </article>
+      </section>
+
+      <h2 class="section-q" id="channels">De onde vem a receita?</h2>
+      <section class="grid">
+        <article class="card span-4">
+          <div class="card-head"><div><h2>Canais</h2><p class="card-sub">Clique em um canal para filtrar</p></div></div>
+          <div class="segbar" id="channelBar" role="img"></div>
+          <ul class="rank-list clickable" id="channelList"></ul>
+        </article>
+        <article class="card span-4">
+          <div class="card-head"><div><h2>Categorias</h2><p class="card-sub">Rótulo = margem bruta · clique para filtrar</p></div></div>
+          <div class="chart-box"><canvas id="cCategory" role="img" aria-label="Receita por categoria"></canvas></div>
+        </article>
+        <article class="card span-4" id="products">
+          <div class="card-head">
+            <div><h2>Ranking</h2><p class="card-sub" id="rankSub">vs. ano anterior</p></div>
+            <div class="segmented small" id="rankDim" role="radiogroup" aria-label="Ranking de">
+              <button type="button" role="radio" data-dim="prod" aria-checked="true">Produtos</button>
+              <button type="button" role="radio" data-dim="uf" aria-checked="false">Estados</button>
+            </div>
+          </div>
+          <div class="rank-block"><div class="rank-title">Top 5 · maior receita</div><ol class="rank-ol" id="rankTop"></ol></div>
+          <div class="rank-block"><div class="rank-title">Piores 5 · maior queda em R$</div><ol class="rank-ol" id="rankWorst"></ol></div>
+        </article>
+      </section>
+
+      <h2 class="section-q" id="customers">Quem compra e quando?</h2>
+      <section class="grid">
+        <article class="card span-6">
+          <div class="card-head">
+            <div><h2>Clientes novos vs. recorrentes</h2><p class="card-sub">Clientes únicos por mês</p></div>
+            <div class="legend" id="custLegend"></div>
+          </div>
+          <div class="chart-box"><canvas id="cCustomers" role="img" aria-label="Clientes novos e recorrentes por mês"></canvas></div>
+        </article>
+        <article class="card span-6">
+          <div class="card-head">
+            <div><h2>Dias e horários de compra</h2><p class="card-sub">Pedidos por dia da semana × hora</p></div>
+            <div class="heat-scale"><span>menos</span><i></i><span>mais</span></div>
+          </div>
+          <div class="heatmap" id="heatmap"></div>
+          <div class="dayparts" id="dayparts"></div>
+        </article>
+      </section>
+      </div>
+
+      <!-- ======================================================= ABA: VENDAS POR MÊS -->
+      <div class="view" data-view="monthly" hidden>
+        <section class="grid">
+          <article class="card span-12">
+            <div class="card-head">
+              <div><h2>Vendas mês a mês</h2><p class="card-sub">Clique em um mês para abrir o detalhe · barra = mix de categorias na receita do mês</p></div>
+              <div class="legend" id="mLegend"></div>
+            </div>
+            <div class="table-wrap">
+              <table class="table month-table" id="monthTable">
+                <thead></thead><tbody></tbody><tfoot></tfoot>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="detail-head" id="mDetailHead" aria-live="polite"></section>
+        <section class="grid" id="mTiles"></section>
+        <section class="grid">
+          <article class="card span-8">
+            <div class="card-head"><div><h2>De quais tipos</h2><p class="card-sub">Receita, unidades e margem por categoria</p></div></div>
+            <div class="table-wrap"><table class="table" id="mCatTable"></table></div>
+          </article>
+          <article class="card span-4">
+            <div class="card-head"><div><h2>Por canal</h2><p class="card-sub">Onde o cliente comprou</p></div></div>
+            <ul class="rank-list" id="mChannelList"></ul>
+          </article>
+        </section>
+        <section class="grid">
+          <article class="card span-4">
+            <div class="card-head"><div><h2>Onde vendeu</h2><p class="card-sub">Receita por região e principais estados</p></div></div>
+            <ul class="rank-list" id="mRegionList"></ul>
+            <div class="uf-chips" id="mUfChips"></div>
+          </article>
+          <article class="card span-8">
+            <div class="card-head"><div><h2>Produtos mais vendidos no mês</h2><p class="card-sub">Top 10 por receita líquida</p></div></div>
+            <div class="table-wrap"><table class="table" id="mProdTable"></table></div>
+          </article>
+        </section>
+      </div>
+
+      <!-- ======================================================= ABA: PONTOS DE ATENÇÃO -->
+      <div class="view" data-view="alerts" hidden>
+        <section class="sev-summary" id="aSummary" aria-live="polite"></section>
+        <section class="grid">
+          <article class="card span-7">
+            <div class="card-head"><div><h2>O que merece atenção</h2><p class="card-sub">Gerado automaticamente · ordenado por gravidade</p></div></div>
+            <ul class="alert-list" id="aList"></ul>
+          </article>
+          <article class="card span-5">
+            <div class="card-head"><div><h2>Mês contra o mesmo mês do ano anterior</h2><p class="card-sub">Crescimento da receita · clique para abrir o mês</p></div></div>
+            <ul class="yoy-list" id="aMonths"></ul>
+          </article>
+        </section>
+        <section class="grid">
+          <article class="card span-12">
+            <div class="card-head">
+              <div><h2>Termômetro dos setores</h2><p class="card-sub">Piores primeiro · “últimos 3 meses” mostra se a tendência está mudando</p></div>
+              <div class="segmented" id="aDim" role="radiogroup" aria-label="Ver por">
+                <button type="button" role="radio" data-dim="cat" aria-checked="true">Categorias</button>
+                <button type="button" role="radio" data-dim="ch" aria-checked="false">Canais</button>
+                <button type="button" role="radio" data-dim="reg" aria-checked="false">Regiões</button>
+              </div>
+            </div>
+            <div class="table-wrap"><table class="table" id="aSectorTable"></table></div>
+          </article>
+        </section>
+      </div>
+
+      <!-- ======================================================= ABA: CONFIGURAÇÕES -->
+      <div class="view" data-view="config" id="configView" hidden></div>
+
+      <!-- ======================================================= ABA: PESQUISA -->
+      <div class="view" data-view="search" hidden>
+        <section class="card search-card">
+          <div class="search-bar">
+            <label class="search-input">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              <span class="sr-only">Pesquisar dados</span>
+              <input type="search" id="q" autocomplete="off" spellcheck="false"
+                     placeholder="Produto, SKU, nº do pedido, id do cliente, UF, canal, status ou data (AAAA-MM-DD)" />
+            </label>
+            <div class="select"><span class="select-label">Status</span><select id="fStatus"></select></div>
+          </div>
+          <div class="search-hints" id="searchHints">
+            <span class="muted">Exemplos:</span>
+          </div>
+        </section>
+        <section class="search-stats" id="searchStats" aria-live="polite"></section>
+        <article class="card">
+          <div class="card-head">
+            <div><h2>Resultados</h2><p class="card-sub" id="searchSub">—</p></div>
+            <button class="btn-ghost" id="searchExport" type="button">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 12v1.5h10V12" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Exportar resultados
+            </button>
+          </div>
+          <div class="table-wrap"><table class="table search-table" id="searchTable"></table></div>
+          <div class="pager" id="pager"></div>
+        </article>
+      </div>
+
+      <footer class="foot">
+        <span>Fluxo é uma empresa fictícia e este é um cliente de demonstração. Todos os dados são sintéticos, gerados por <code>data/generate_data.py</code>.</span>
+        <span>Construído com HTML, CSS, JavaScript e Chart.js</span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <dialog class="drawer" id="goalsDialog" aria-labelledby="goalsTitle"></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="data/dataset.js"></script>
+  <script src="assets/js/format.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/goals.js"></script>
+  <script src="assets/js/charts.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/goals-ui.js"></script>
+  <script src="assets/js/monthly.js"></script>
+  <script src="assets/js/search.js"></script>
+  <script src="assets/js/alerts.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

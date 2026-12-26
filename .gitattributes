@@ -1,0 +1,2 @@
+# o cmd do Windows precisa de CRLF para achar os rotulos do .bat
+*.bat text eol=crlf
